@@ -22,7 +22,7 @@ PROG_HEX_IM := $(addprefix $(OUT)/,$(addsuffix -rv32im.hex,$(PROGS)))
 
 TFLAGS := -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles -static -Wl,--no-warn-rwx-segments \
           -Iriscv-tests/env -I$(RT)/macros/scalar -Tcommon/link.ld
-CFLAGS := -mabi=ilp32 -O2 -ffreestanding -fno-builtin -nostdlib -nostartfiles \
+CFLAGS := -mabi=ilp32 -O2 -Ikws -ffreestanding -fno-builtin -nostdlib -nostartfiles \
           -static -Icommon -Tcommon/link.ld -Wall -Wextra -Wl,--no-warn-rwx-segments
 
 .PHONY: all tests programs
@@ -39,10 +39,10 @@ $(OUT)/rv32um-%.elf: $(RT)/rv32um/%.S riscv-tests/env/riscv_test.h | $(OUT)
 # Each program is built twice: RV32I (for the single-cycle core; gcc calls
 # libgcc's software multiply) and RV32IM (hardware mul/div, pipelined core).
 .SECONDEXPANSION:
-$(OUT)/%-rv32i.elf: $$(wildcard programs/%/*.c) $$(wildcard programs/%/*.h) common/crt0.S common/wakechip.h | $(OUT)
-	$(CC) -march=rv32i_zicsr $(CFLAGS) -Iprograms/$* -o $@ common/crt0.S $(filter %.c,$^) -lgcc
-$(OUT)/%-rv32im.elf: $$(wildcard programs/%/*.c) $$(wildcard programs/%/*.h) common/crt0.S common/wakechip.h | $(OUT)
-	$(CC) -march=rv32im_zicsr $(CFLAGS) -Iprograms/$* -o $@ common/crt0.S $(filter %.c,$^) -lgcc
+$(OUT)/%-rv32i.elf: $$(wildcard programs/%/*.c) $$(wildcard programs/%/*.h) $(wildcard kws/*) common/crt0.S common/wakechip.h | $(OUT)
+	$(CC) -march=rv32i_zicsr $(CFLAGS) -Iprograms/$* -o $@ common/crt0.S $(filter programs/%.c,$^) -lgcc
+$(OUT)/%-rv32im.elf: $$(wildcard programs/%/*.c) $$(wildcard programs/%/*.h) $(wildcard kws/*) common/crt0.S common/wakechip.h | $(OUT)
+	$(CC) -march=rv32im_zicsr $(CFLAGS) -Iprograms/$* -o $@ common/crt0.S $(filter programs/%.c,$^) -lgcc
 
 %.hex: %.elf
 	$(OBJCOPY) -O binary $< $*.bin
