@@ -62,8 +62,10 @@ def test_programs(core, prog):
         assert PROGRAMS[prog] in r.stdout
 
 
-def build_random(seed: int, use_m: bool) -> tuple[Path, str]:
-    out = ROOT / "build" / "rand" / f"r{seed}{'' if use_m else '_i'}"
+def build_random(seed: int, use_m: bool, tag: str) -> tuple[Path, str]:
+    # One file set per (seed, core): pytest-xdist runs the cores in parallel,
+    # and two workers writing the same .elf at once gave an empty file.
+    out = ROOT / "build" / "rand" / f"r{seed}{'' if use_m else '_i'}_{tag}"
     cmd = [sys.executable, str(ROOT / "tests" / "stage2" / "random_prog.py"),
            "--seed", str(seed), "--out", str(out)] + ([] if use_m else ["--no-m"])
     subprocess.run(cmd, check=True)
@@ -88,7 +90,7 @@ def build_random(seed: int, use_m: bool) -> tuple[Path, str]:
 @pytest.mark.parametrize("seed", range(1, N_RAND + 1))
 def test_random_programs(core, seed):
     use_m = core != "single"
-    hexfile, expected = build_random(seed * 10 + use_m, use_m)
+    hexfile, expected = build_random(seed * 10 + use_m, use_m, core)
     r = run(core, hexfile)
     got = r.stdout.split("WAKECHIP_STATS")[0]
     assert r.returncode == 0, r.stdout[-500:]
