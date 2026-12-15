@@ -1,0 +1,19 @@
+{
+  "DESIGN_NAME": "npu_array",
+  "VERILOG_FILES": [
+    "dir::../../rtl/npu/npu_pe.sv",
+    "dir::../../rtl/npu/npu_array.sv"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "FP_CORE_UTIL": 45,
+  "PL_TARGET_DENSITY": 0.55,
+  "RUN_LINTER": false,
+  "QUIT_ON_TIMING_VIOLATIONS": false,
+  "QUIT_ON_MAGIC_DRC": false,
+  "QUIT_ON_LVS_ERROR": false,
+  "RUN_KLAYOUT_XOR": false,
+  "pdk::sky130*": {
+    "STD_CELL_LIBRARY": "sky130_fd_sc_hd"
+  }
+}

@@ -1,0 +1,3 @@
+klayout>=0.29   # asic/scripts/render_gds.py (layout screenshot)
+numpy
+pillow

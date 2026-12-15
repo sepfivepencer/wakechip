@@ -7,3 +7,4 @@ results.xml
 *.vcd
 *.fst
 coverage.dat
+asic/*/runs/

@@ -1,0 +1,31 @@
+{
+  "DESIGN_NAME": "core_pipe",
+  "VERILOG_FILES": [
+    "dir::../../rtl/common/wakechip_pkg.sv",
+    "dir::../../rtl/common/cla_adder.sv",
+    "dir::../../rtl/common/alu.sv",
+    "dir::../../rtl/common/regfile.sv",
+    "dir::../../rtl/common/mul_booth.sv",
+    "dir::../../rtl/core/rv_pkg.sv",
+    "dir::../../rtl/core/decoder.sv",
+    "dir::../../rtl/core/store_align.sv",
+    "dir::../../rtl/core/load_align.sv",
+    "dir::../../rtl/core/branch_unit.sv",
+    "dir::../../rtl/core/div_unit.sv",
+    "dir::../../rtl/core/muldiv.sv",
+    "dir::../../rtl/core/core_pipe.sv"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "FP_CORE_UTIL": 40,
+  "PL_TARGET_DENSITY": 0.5,
+  "SYNTH_READ_BLACKBOX_LIB": true,
+  "RUN_LINTER": false,
+  "QUIT_ON_TIMING_VIOLATIONS": false,
+  "QUIT_ON_MAGIC_DRC": false,
+  "QUIT_ON_LVS_ERROR": false,
+  "RUN_KLAYOUT_XOR": false,
+  "pdk::sky130*": {
+    "STD_CELL_LIBRARY": "sky130_fd_sc_hd"
+  }
+}
