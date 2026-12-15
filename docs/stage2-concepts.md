@@ -49,8 +49,8 @@ guesses better.
 
 MUL/DIV take many cycles and there is only one unit, so EX stalls everything
 behind it. The table in `stage2-cycles.md` shows how much this matters: on
-int8 matmul the Booth (18-cycle) multiplier makes the pipelined core 2.5x slower
-than a 1-cycle multiplier. And even with a fast multiplier, the CPU needs
+int8 matmul the Booth (18-cycle) multiplier makes the pipelined core 2.3x slower
+than the fast multiplier (2 cycles since Stage 5). And even with a fast multiplier, the CPU needs
 ~4 instructions (two loads, a multiply, an add) per multiply-accumulate.
 That's what the Stage 3 accelerator fixes.
 

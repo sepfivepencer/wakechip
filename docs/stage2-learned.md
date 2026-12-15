@@ -6,7 +6,7 @@
 - 5-stage pipeline: pipeline registers, valid bits, bubbles, stalls, flushes.
 - Data hazards: EX/MEM and MEM/WB forwarding, the WB->ID bypass, and the 1-cycle load-use stall.
 - Control hazards: predict not-taken, resolve in EX, 2-cycle flush penalty (measured: 15,006 taken branches/jumps in `fib(20)`).
-- Structural hazards: a shared multi-cycle mul/div unit stalls the pipeline. A Booth multiplier costs 2.5x on int8 matmul compared with a 1-cycle multiplier.
+- Structural hazards: a shared multi-cycle mul/div unit stalls the pipeline. A Booth multiplier costs 2.3x on int8 matmul compared with a 2-cycle array multiplier.
 - RV32M semantics, including the no-trap divide corner cases.
 - A real pipeline bug found by riscv-tests `mul` test 33: the multiplier restarted in the same cycle it finished (fixed by also checking `done`).
 

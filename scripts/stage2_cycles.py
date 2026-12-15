@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CORES = {"single": "rv32i", "pipe": "rv32im", "pipe-booth": "rv32im"}
-LABEL = {"single": "single-cycle RV32I", "pipe": "5-stage RV32IM (1-cycle mul)",
+LABEL = {"single": "single-cycle RV32I", "pipe": "5-stage RV32IM (2-cycle fast mul)",
          "pipe-booth": "5-stage RV32IM (Booth mul)"}
 PROGS = ["fib", "qsort", "matmul"]
 

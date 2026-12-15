@@ -39,7 +39,7 @@ number measured in Python holds on the chip.
 ## 5. Amdahl's law
 
 The NPU makes the convolutions 80-140x faster, but the average pool still
-runs on the CPU. With the NPU it's ~20% of the time. Overall speedup is 93x,
+runs on the CPU. With the NPU it's ~20% of the time. Overall speedup is 101x,
 not 140x. Speeding up one part only helps as much as that part's share
 of the total.
 

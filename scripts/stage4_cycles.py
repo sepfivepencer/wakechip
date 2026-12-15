@@ -43,7 +43,7 @@ def main():
     md = ["# Stage 4 cycle counts: one wake-word inference",
           "",
           "Cycles per inference (average over the 21 windows of `model/inputs/stream.hex`), "
-          "measured with `rdcycle` on the pipelined RV32IM core (1-cycle multiplier) in Verilator.",
+          "measured with `rdcycle` on the pipelined RV32IM core (2-cycle fast multiplier, see Stage 5) in Verilator.",
           "",
           "| layer | MACs | CPU-only cycles | with NPU cycles | speedup | NPU build runs it on |",
           "|---|---:|---:|---:|---:|---|"]

@@ -10,5 +10,5 @@
 - Building an SoC: address decoding, MMIO peripherals, a DMA master sharing RAM with the CPU.
 - Writing a bare-metal driver for your own accelerator.
 - End-to-end bit-exactness across Python, CPU C code and hardware as the main correctness check.
-- Measuring per-layer cycles with `rdcycle`: 843k cycles CPU-only vs 9.1k with the NPU (93x). Amdahl's law shows up in the average pool.
+- Measuring per-layer cycles with `rdcycle`: 919k cycles CPU-only vs 9.1k with the NPU (101x). Amdahl's law shows up in the average pool.
 - Streaming decisions + a debounce FSM turn per-window scores into clean wake events (2 "marvin"s -> exactly 2 wakes).
