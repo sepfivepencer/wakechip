@@ -57,6 +57,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Install ccache
+        # Verilator was configured with ccache, so its generated Makefiles call it.
+        run: sudo apt-get update && sudo apt-get install -y ccache
       - run: pip install -r requirements.txt
       - name: cocotb tests with coverage
         run: make cov
