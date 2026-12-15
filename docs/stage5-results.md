@@ -34,6 +34,20 @@ Clock constraint 20 ns (50 MHz). fmax = 1 / (20 ns - worst setup slack).
 | power @ 50 MHz, slowest (default activity) | 33.9 mW | 11.3 mW |
 | DRC / LVS errors | 0 / 0 | 0 / 0 |
 
+## Place and route: 8x8 systolic array (`asic/npu_array`)
+
+| | npu_array 8x8 |
+|---|---:|
+| fmax, slowest corner | 58.3 MHz |
+| fmax, typical corner | 93.8 MHz |
+| fmax, fastest corner | 119.8 MHz |
+| std cells | 53,803 |
+| core area | 1.232 mm^2 |
+| power @ 50 MHz, typical (default activity) | 92.6 mW |
+| DRC / LVS errors | 0 / 0 |
+
+The 64 int8 MAC cells take 2.7x the area of the whole CPU core. This is the price of the 101x cycle saving in Stage 4. The full NPU (scratchpad, DMA, accumulators, requant) is bigger still; its scratchpad would be an SRAM macro in a real chip, so only the array is placed and routed here.
+
 ## Did the fix pay off? Time = cycles / fmax
 
 Cycles measured in Verilator; time uses the **slowest-corner** fmax (the one a real product must meet).
@@ -45,4 +59,9 @@ Cycles measured in Verilator; time uses the **slowest-corner** fmax (the one a r
 | kws (CPU only, 21 windows) | 17,739,646 | 19,321,534 | 438.02 ms | 410.22 ms | 1.07x |
 | kws (with NPU, 21 windows) | 217,866 | 219,210 | 5.38 ms | 4.65 ms | 1.16x |
 
-Power at a fixed 50 MHz uses OpenSTA's default switching activity, so it is only good for comparing the two versions, not for predicting battery life.
+### Reading the numbers
+
+- The fix moved the worst path. Before: EX/MEM register -> forwarding compare and mux -> multiplier. After: operand register -> multiplier only. That is the whole gain: +19% fmax at the typical corner, +16% at the slowest, for 322 more cells (66 operand flip-flops plus buffers).
+- The slowest corner still misses 50 MHz. The next fix would split the 33x33 multiply itself into two pipeline stages (or use Booth radix-4 partial products with a Wallace tree).
+- Each MUL now takes one more cycle, so programs with many multiplies gain less (matmul) than programs with few (qsort, and the NPU build where the NPU does the multiplies).
+- Power dropped mostly in combinational logic. Before the fix the big multiplier's inputs came straight from the forwarding muxes, so it recomputed on every instruction, multiply or not. Now its inputs are registers loaded only on a MUL (this is called *operand isolation*). Power at a fixed 50 MHz uses OpenSTA's default switching activity, so treat it as a comparison between the two versions, not as a battery-life prediction.

@@ -106,7 +106,11 @@ def main():
               f"| core area | {npu['core_area_um2'] / 1e6:.3f} mm^2 |",
               f"| power @ 50 MHz, typical (default activity) | "
               f"{npu['power_at_clock_period']['typical']['total_W'] * 1e3:.1f} mW |",
-              f"| DRC / LVS errors | {npu['drc_violations']} / {npu['lvs_errors']} |"]
+              f"| DRC / LVS errors | {npu['drc_violations']} / {npu['lvs_errors']} |",
+              "", f"The 64 int8 MAC cells take {npu['core_area_um2'] / opt['core_area_um2']:.1f}x the "
+              "area of the whole CPU core. This is the price of the 101x cycle saving in Stage 4. "
+              "The full NPU (scratchpad, DMA, accumulators, requant) is bigger still; its scratchpad "
+              "would be an SRAM macro in a real chip, so only the array is placed and routed here."]
     L += ["", "## Did the fix pay off? Time = cycles / fmax", "",
           "Cycles measured in Verilator; time uses the **slowest-corner** fmax "
           "(the one a real product must meet).", "",
@@ -137,7 +141,7 @@ def main():
     (RES / "stage5_time.json").write_text(json.dumps(rows, indent=2))
 
     # ---- chart 1: fmax per corner, before vs after --------------------
-    fig, ax = plt.subplots(figsize=(7, 3.0), dpi=150)
+    fig, ax = plt.subplots(figsize=(7, 3.3), dpi=150)
     y = range(len(CORNERS))
     h = 0.36
     for i, c in enumerate(CORNERS):
@@ -145,17 +149,19 @@ def main():
             v = fmax(r, c)
             ax.barh(i + dy, v, height=h, color=col)
             ax.text(v, i + dy, f" {v:.1f}", va="center", fontsize=8, color=INK)
-    ax.barh([], [], color=BLUE, label="baseline: 1-cycle multiply")
-    ax.barh([], [], color=ORANGE, label="fixed: operands registered (2-cycle)")
     ax.set_yticks(list(y), [f"{c} corner" for c in CORNERS], color=INK)
     ax.invert_yaxis()
     ax.set_xlim(0, max(fmax(opt, "fastest"), fmax(base, "fastest")) * 1.15)
     ax.set_xlabel("max clock frequency, MHz (tool estimate, higher is better)", color=MUTED, fontsize=8)
     ax.grid(axis="x", color=GRID)
     style(ax)
-    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=BLUE, label="baseline: 1-cycle multiply"),
+                       Patch(color=ORANGE, label="fixed: operands registered (2-cycle)")],
+              frameon=False, fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2,
+              borderaxespad=0.2)
     ax.set_title("Pipelined core fmax after place and route (OpenLane, sky130)",
-                 loc="left", fontsize=10, color=INK)
+                 loc="left", fontsize=10, color=INK, pad=22)
     fig.tight_layout()
     fig.savefig(ROOT / "docs/img/stage5_fmax.png")
 

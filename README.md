@@ -25,6 +25,7 @@ estimates**, not silicon measurements.
 | Pipelined core fmax after PnR, sky130 (tool estimate) | **90.9 MHz** typical, 47.1 MHz slowest corner |
 | Critical-path fix | +19% fmax (typical), +2% cells |
 | Pipelined core area (tool estimate) | 0.46 mm² core, 16,979 cells |
+| 8x8 systolic array area (tool estimate) | 1.23 mm², 53,803 cells, 93.8 MHz typical |
 | riscv-tests (rv32ui + rv32um) | 49 / 49 on the pipelined core |
 
 ## Block diagram: audio in, wake out
