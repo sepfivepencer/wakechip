@@ -1,0 +1,9 @@
+rtl/core/rv_pkg.sv
+rtl/core/decoder.sv
+rtl/core/store_align.sv
+rtl/core/load_align.sv
+rtl/core/branch_unit.sv
+rtl/core/div_unit.sv
+rtl/core/muldiv.sv
+rtl/core/core_single.sv
+rtl/core/core_pipe.sv
