@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Build the Verilator SoC testbench for one core: single | pipe
+set -euo pipefail
+core=${1:?usage: build_sim.sh single|pipe|pipe-booth}
+cd "$(dirname "$0")/.."
+case "$core" in
+  single) def="" ;;
+  pipe) def="-DCORE_PIPE" ;;
+  pipe-booth) def="-DCORE_PIPE -DBOOTH_MUL" ;;
+  *) echo "unknown core $core"; exit 1 ;;
+esac
+verilator --binary --timing -j 4 -O3 -Wall -Wno-fatal -Wno-UNUSEDSIGNAL \
+  -Wno-PROCASSINIT -Wno-SYNCASYNCNET $def --top-module tb_soc \
+  -Mdir "build/sim_$core" -o Vtb_soc \
+  -f rtl/files.f -f rtl/core.f -f rtl/soc.f sim/tb_soc.sv >/dev/null
+echo "built build/sim_$core/Vtb_soc"
