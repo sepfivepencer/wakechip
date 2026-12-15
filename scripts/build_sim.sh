@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Build the Verilator SoC testbench for one core: single | pipe
+# Build the Verilator SoC testbench for one core.
+# *-mul1 variants use the 1-cycle multiplier from before the Stage 5 timing fix.
 set -euo pipefail
-core=${1:?usage: build_sim.sh single|pipe|pipe-booth|soc}
+core=${1:?usage: build_sim.sh single|pipe|pipe-booth|soc|pipe-mul1|soc-mul1}
 cd "$(dirname "$0")/.."
 case "$core" in
   single) def="" ;;
   pipe) def="-DCORE_PIPE" ;;
   pipe-booth) def="-DCORE_PIPE -DBOOTH_MUL" ;;
   soc) def="-DSOC" ;;
+  pipe-mul1) def="-DCORE_PIPE -DWAKECHIP_MUL_ONE_STAGE" ;;
+  soc-mul1) def="-DSOC -DWAKECHIP_MUL_ONE_STAGE" ;;
   *) echo "unknown core $core"; exit 1 ;;
 esac
 verilator --binary --timing -j 4 -O3 -Wall -Wno-fatal -Wno-UNUSEDSIGNAL \

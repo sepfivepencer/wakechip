@@ -3,8 +3,9 @@
 //   md_op (funct3): 0 MUL, 1 MULH, 2 MULHSU, 3 MULHU, 4 DIV, 5 DIVU, 6 REM, 7 REMU
 //
 // FAST_MUL = 0: the Stage 1 radix-4 Booth multiplier (18 cycles, small).
-// FAST_MUL = 1: one combinational 33x33 multiply, registered (result in 1
-//               cycle; synthesis builds a big array multiplier). This is what
+// FAST_MUL = 1: a 33x33 array multiplier, 2 cycles (operands registered,
+//               then multiply). Define WAKECHIP_MUL_ONE_STAGE for the
+//               original 1-cycle version (slower clock, see docs/stage5). This is what
 //               a "normal" RV32IM core has, so it is the fair CPU baseline
 //               when we compare against the accelerator.
 module muldiv #(
@@ -39,6 +40,10 @@ module muldiv #(
     /* verilator lint_on UNUSEDSIGNAL */
     assign sa = {a_sgn & a[31], a};
     assign sb = {b_sgn & b[31], b};
+`ifdef WAKECHIP_MUL_ONE_STAGE
+    // Original version: forwarding muxes -> 33x33 multiply -> register, all
+    // in ONE cycle. Static timing analysis (Stage 5) showed this is the
+    // critical path of the whole core.
     assign full = sa * sb;
     always_ff @(posedge clk or negedge rst_n) begin
       if (!rst_n) begin
@@ -49,6 +54,27 @@ module muldiv #(
       end
     end
     assign m_busy = 1'b0;
+`else
+    // Critical-path fix: register the operands first, multiply in the next
+    // cycle. The forwarding logic and the multiplier are no longer in the
+    // same clock cycle. Costs one extra cycle per multiply.
+    logic signed [32:0] sa_q, sb_q;
+    logic               go;
+    assign full = sa_q * sb_q;
+    always_ff @(posedge clk or negedge rst_n) begin
+      if (!rst_n) begin
+        sa_q <= '0; sb_q <= '0; go <= 1'b0; prod <= '0; m_done <= 1'b0;
+      end else begin
+        go <= start && !is_div;
+        if (start && !is_div) begin
+          sa_q <= sa; sb_q <= sb;
+        end
+        m_done <= go;
+        if (go) prod <= full[63:0];
+      end
+    end
+    assign m_busy = go;  // second cycle of the multiply
+`endif
   end else begin : g_booth
     mul_booth u_mul (
         .clk, .rst_n,
