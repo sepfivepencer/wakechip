@@ -167,7 +167,7 @@ module npu #(
   logic [MW-1:0] o_m;
   logic [2:0]    o_c;                // element (column) index
   logic [31:0]   o_row_addr;
-  logic [31:0]   pack;
+  logic [23:0]   pack;              // int8 results waiting for a full word
   logic signed [31:0] o_v;
   logic signed [7:0]  o_q;
 
@@ -198,7 +198,7 @@ module npu #(
       end else if (o_c[1:0] == 2'd3) begin
         dma_req = 1'b1; dma_we = 1'b1;
         dma_addr = o_row_addr + (o_c[2] ? 32'd4 : 32'd0);
-        dma_wdata = {o_q, pack[31:8]};  // bytes 0..2 came in earlier
+        dma_wdata = {o_q, pack};  // bytes 0..2 came in earlier
       end
     end
   end
@@ -323,7 +323,7 @@ module npu #(
         end
 
         OUT: begin
-          pack <= {o_q, pack[31:8]};
+          pack <= {o_q, pack[23:8]};
           o_c <= o_c + 3'd1;
           if (o_c == 3'd7) begin
             o_m <= o_m + MW'(1);
