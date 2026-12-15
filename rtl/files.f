@@ -1,0 +1,10 @@
+rtl/common/wakechip_pkg.sv
+rtl/common/cla_adder.sv
+rtl/common/alu.sv
+rtl/common/regfile.sv
+rtl/common/mul_shiftadd.sv
+rtl/common/mul_booth.sv
+rtl/common/fifo.sv
+rtl/common/seq_detect_moore.sv
+rtl/common/seq_detect_mealy.sv
+rtl/common/wake_debounce.sv
