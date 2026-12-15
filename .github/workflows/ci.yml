@@ -74,7 +74,7 @@ jobs:
             build/cov_annot
             build/coverage.info
 
-  riscv-tests:
+  riscv-tests-and-soc:
     needs: verilator
     runs-on: ubuntu-24.04
     steps:
@@ -98,3 +98,7 @@ jobs:
         run: make test2
       - name: Cycle-count table
         run: make cycles2 && cat docs/stage2-cycles.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Wake-word inference on the SoC (Stage 4)
+        run: make test4
+      - name: CPU vs NPU cycle table
+        run: make cycles4 && cat docs/stage4-cycles.md >> "$GITHUB_STEP_SUMMARY"
