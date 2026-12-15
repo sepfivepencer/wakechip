@@ -171,6 +171,17 @@ module npu #(
   logic signed [31:0] o_v;
   logic signed [7:0]  o_q;
 
+  // De-skew: which accumulator row each column's bottom output belongs to.
+  logic [MW:0]   col_idx[COLS];
+  logic [$clog2(MAX_M)-1:0] col_row[COLS];
+  logic          col_hit[COLS];
+  logic [31:0]   w_tile;             // address of the current 8-row W tile
+  for (genvar c = 0; c < COLS; c++) begin : g_deskew
+    assign col_idx[c] = t - (MW+1)'(ROWS + c);
+    assign col_row[c] = col_idx[c][$clog2(MAX_M)-1:0];
+    assign col_hit[c] = (t >= (MW+1)'(ROWS + c)) && (col_idx[c] < {1'b0, m_rows});
+  end
+
   // ------------------------------------------------------------ datapath
   assign vec = (t < (MW+1)'(m_rows)) ? spad[s_idx] : 64'd0;
   assign arr_a[7:0] = vec[7:0];
@@ -220,7 +231,7 @@ module npu #(
       rd_active <= 1'b0; rd_i <= '0; rd_j <= '0; rd_rows <= '0; rd_words <= '0;
       rd_row_addr <= '0; rd_stride <= '0; rd_sp_row <= '0;
       ret_v <= 1'b0; ret_last <= 1'b0; ret_i <= '0; ret_j <= '0; ret_sp <= '0;
-      w_lo <= '0; kt <= '0; t <= '0; s_idx <= '0;
+      w_lo <= '0; kt <= '0; t <= '0; s_idx <= '0; w_tile <= '0;
       o_m <= '0; o_c <= '0; o_row_addr <= '0; pack <= '0;
       arr_w_we <= 1'b0; arr_w_row <= '0; arr_w_data <= '0;
       irq_done <= 1'b0;
@@ -257,6 +268,7 @@ module npu #(
           done_flag <= 1'b0;
           cycles <= '0;
           kt <= '0;
+          w_tile <= w_addr;
           for (int m = 0; m < MAX_M; m++)
             for (int c = 0; c < COLS; c++) acc[m][c] <= '0;
           if (mmio_wdata[4]) begin
@@ -304,20 +316,19 @@ module npu #(
         STREAM: begin
           // bottom of column c now holds the dot product for row t - 8 - c
           for (int c = 0; c < COLS; c++) begin
-            if (int'(t) >= ROWS + c && int'(t) < ROWS + c + int'(m_rows))
-              acc[int'(t) - ROWS - c][c] <= acc[int'(t) - ROWS - c][c] + $signed(arr_p[32*c+:32]);
+            if (col_hit[c]) acc[col_row[c]][c] <= acc[col_row[c]][c] + $signed(arr_p[32*c+:32]);
           end
           t <= t + 1'b1;
           s_idx <= s_idx + SW'(kw);
-          if (int'(t) == int'(m_rows) + ROWS + COLS - 2) begin
+          if (t == {1'b0, m_rows} + (MW+1)'(ROWS + COLS - 2)) begin
             if (kt + 16'd1 == kt_n) begin
               state <= OUT;
               o_m <= '0; o_c <= '0; o_row_addr <= c_addr;
             end else begin
               kt <= kt + 16'd1;
+              w_tile <= w_tile + {w_stride[28:0], 3'b000};  // next 8 rows of W
               state <= LD_W;
-              start_read(w_addr + ((32'(kt) + 32'd1) * 32'(ROWS)) * w_stride, w_stride,
-                         MW'(ROWS), 13'd2);
+              start_read(w_tile + {w_stride[28:0], 3'b000}, w_stride, MW'(ROWS), 13'd2);
             end
           end
         end
