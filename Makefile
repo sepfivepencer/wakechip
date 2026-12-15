@@ -2,7 +2,7 @@
 TOPS := alu regfile mul_shiftadd mul_booth fifo seq_detect_moore seq_detect_mealy wake_debounce
 JOBS ?= auto
 
-.PHONY: help lint test cov area charts clean sw sims test2 cycles2
+.PHONY: help lint test cov area charts clean sw sims test2 cycles2 test3
 
 help:
 	@echo "make lint    - verilator --lint-only -Wall on every block"
@@ -14,12 +14,14 @@ help:
 	@echo "make sims    - build Verilator SoC sims: single, pipe, pipe-booth"
 	@echo "make test2   - riscv-tests, C programs, random differential tests"
 	@echo "make cycles2 - Stage 2 cycle-count table + chart"
+	@echo "make test3   - NPU bit-exact test vs NumPy"
 	@echo "Options: N_RANDOM=20000 RANDOM_SEED=1 WAVES=1 RAND_N=200"
 
 CORE_TOPS := core_single core_pipe
 
 lint:
 	@for t in $(TOPS); do echo "lint $$t"; verilator --lint-only -Wall --top-module $$t -f rtl/files.f || exit 1; done
+	verilator --lint-only -Wall --top-module npu -f rtl/npu.f
 	@for t in $(CORE_TOPS); do echo "lint $$t"; verilator --lint-only -Wall --top-module $$t -f rtl/files.f -f rtl/core.f || exit 1; done
 
 sw:
@@ -32,6 +34,9 @@ sims:
 
 test2: sw sims
 	pytest -n $(JOBS) tests/test_stage2.py
+
+test3:
+	pytest tests/test_stage3.py
 
 cycles2: sw sims
 	python3 scripts/stage2_cycles.py

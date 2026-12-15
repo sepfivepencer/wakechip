@@ -61,8 +61,10 @@ jobs:
         # Verilator was configured with ccache, so its generated Makefiles call it.
         run: sudo apt-get update && sudo apt-get install -y ccache
       - run: pip install -r requirements.txt
-      - name: cocotb tests with coverage
+      - name: cocotb tests with coverage (Stage 1)
         run: make cov
+      - name: NPU bit-exact vs NumPy (Stage 3)
+        run: make test3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
