@@ -4,116 +4,146 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
 A small SoC, built in simulation: my own **RISC-V CPU** plus an **int8
-matrix-multiply accelerator**, running a wake-word model I trained with my
-TinyTorch framework. The goal is to measure how many cycles (and how much
-estimated area and power) a tiny NPU saves compared with doing the same
-inference on the CPU alone.
+matrix-multiply accelerator** (NPU), running a wake-word model. The goal is to
+measure how many cycles (and how much estimated area and power) a tiny NPU
+saves compared with doing the same inference on the CPU alone.
 
-Everything runs in simulation (Verilator + cocotb). There is no FPGA.
+Everything runs in simulation (Verilator + cocotb). There is no FPGA. Area,
+timing and power come from Yosys and OpenLane + sky130 and are **tool
+estimates**, not silicon measurements.
 
-## Block diagram
+> The model in `model/` is a stand-in keyword spotter (trained in NumPy on the
+> Speech Commands word "marvin") until my TinyTorch int8 weights are dropped
+> in. See [model/README.md](model/README.md) for the weight format.
+
+## Headline numbers
+
+| | |
+|---|---|
+| One wake-word inference, CPU only | **918,747 cycles** |
+| Same inference with the NPU | **9,138 cycles (101x fewer)**, logits bit-exact |
+| Pipelined core fmax after PnR, sky130 (tool estimate) | **90.9 MHz** typical, 47.1 MHz slowest corner |
+| Critical-path fix | +19% fmax (typical), +2% cells |
+| Pipelined core area (tool estimate) | 0.46 mm² core, 16,979 cells |
+| riscv-tests (rv32ui + rv32um) | 49 / 49 on the pipelined core |
+
+## Block diagram: audio in, wake out
 
 ```mermaid
 flowchart LR
-    A[Audio samples] --> F[Feature extraction<br/>MFCC / log-mel<br/><i>host side, Python</i>]
-    F -->|int8 frames| M[(SRAM<br/>features + weights)]
+    A[Audio 16 kHz] --> F[MFCC features<br/><i>host side, Python</i>]
+    F -->|int8 frames, 1 s window<br/>every 250 ms| M[(RAM<br/>code, weights,<br/>features)]
     subgraph SoC[WakeChip SoC]
-        CPU[RV32IM CPU<br/>5-stage pipeline] <-->|bus| M
-        CPU -->|MMIO control regs| ACC
-        DMA[DMA] <--> M
-        DMA -->|FIFO| ACC[8x8 int8<br/>systolic array]
-        ACC -->|int32 accum| DMA
-        CPU --> DB[wake_debounce FSM]
+        CPU[RV32IM CPU<br/>5-stage pipeline<br/>forwarding, hazards] <-->|i/d ports| M
+        CPU -->|MMIO 0x2000_0000| NPU
+        subgraph NPU[NPU]
+            DMA[DMA] --> SP[Scratchpad]
+            SP --> ARR[8x8 int8<br/>systolic array]
+            ARR --> ACC[int32<br/>accumulators]
+            ACC --> RQ[Requant<br/>scale, ReLU, sat8]
+            RQ --> DMA
+        end
+        DMA <-->|DMA port| M
+        CPU -->|MMIO 0x3000_0000<br/>wake / not wake per window| DB[wake_debounce FSM<br/>2 hits, then hold-off]
     end
-    DB --> W{{wake / no wake}}
+    DB --> W{{WAKE pin}}
 ```
 
-Stage status: **Stage 1 done** (the basic blocks below). The CPU, accelerator and
-full model arrive in Stages 2 to 4.
+## Layout
 
-Layout screenshot: *added in Stage 5 (OpenLane + sky130 place and route).*
+The pipelined RV32IM core after place and route (OpenLane, sky130_fd_sc_hd,
+0.48 mm² die). Colours are metal layers: met1 blue, met2 red, met3 green,
+met4 orange, met5 purple (power straps).
+
+<img src="docs/img/layout_core_pipe.png" width="520" alt="core_pipe layout, sky130">
+
+## Results
+
+**Cycles per inference, CPU only vs NPU** (measured in Verilator):
+
+![stage 4 cycles](docs/img/stage4_cycles.png)
+
+**Cycles per program on the three cores** (measured in Verilator):
+
+![stage 2 cycles](docs/img/stage2_cycles.png)
+
+**fmax before and after the critical-path fix** (OpenLane tool estimate):
+
+![stage 5 fmax](docs/img/stage5_fmax.png)
+
+**Area after place and route** (OpenLane tool estimate):
+
+![stage 5 area](docs/img/stage5_area.png)
+
+**Stage 1 blocks**: cycles per multiply, and Yosys generic-gate size (tool estimate):
+
+![multiplier cycles](docs/img/stage1_mul_cycles.png)
+![area](docs/img/stage1_area_cells.png)
 
 ## Stages
 
-| # | Stage | Status |
+| # | Stage | Docs |
 |---|---|---|
-| 1 | Basic blocks: ALU, register file, multipliers, FIFO, FSMs | ✅ done |
-| 2 | RV32IM core: single-cycle, then 5-stage pipeline; riscv-tests; C programs | ✅ done ([concepts](docs/stage2-concepts.md), [cycles](docs/stage2-cycles.md), [learned](docs/stage2-learned.md)) |
-| 3 | Accelerator: 8x8 int8 systolic array, MMIO, DMA; bit-exact vs NumPy | ✅ done ([concepts](docs/stage3-concepts.md), [learned](docs/stage3-learned.md)) |
-| 4 | Full model in bare-metal C, CPU-only vs accelerator cycle table | ✅ done ([concepts](docs/stage4-concepts.md), [cycles](docs/stage4-cycles.md), [learned](docs/stage4-learned.md)) |
-| 5 | Yosys + OpenLane/sky130: frequency, area, power (tool estimates) | ⏳ |
+| 1 | Basic blocks: CLA adder, ALU, register file, shift-add and Booth multipliers, FIFO, FSMs. Randomized cocotb tests, 100% functional coverage | [concepts](docs/stage1-concepts.md), [learned](docs/stage1-learned.md) |
+| 2 | RV32I single-cycle core, then 5-stage RV32IM pipeline (forwarding, load-use stall, branch flush, mul/div). riscv-tests, random differential tests vs a Python ISS, C programs | [concepts](docs/stage2-concepts.md), [cycles](docs/stage2-cycles.md), [learned](docs/stage2-learned.md) |
+| 3 | NPU: 8x8 weight-stationary int8 systolic array, scratchpad, DMA, requant, MMIO. Bit-exact vs NumPy | [concepts](docs/stage3-concepts.md), [learned](docs/stage3-learned.md) |
+| 4 | Wake-word model in bare-metal C on the SoC, CPU-only vs NPU per-layer cycle table | [concepts](docs/stage4-concepts.md), [cycles](docs/stage4-cycles.md), [learned](docs/stage4-learned.md) |
+| 5 | Yosys logic size; OpenLane + sky130 PnR for fmax, area and power (tool estimates); one critical path found and fixed | [concepts](docs/stage5-concepts.md), [results](docs/stage5-results.md), [learned](docs/stage5-learned.md) |
 
-## Stage 1 blocks (`rtl/common/`)
-
-| Block | What it is | Test |
-|---|---|---|
-| `cla_adder.sv` | 32-bit carry-lookahead adder (4-bit lookahead blocks) | via ALU |
-| `alu.sv` | RV32I ALU: ADD SUB SLL SLT SLTU XOR SRL SRA OR AND | `test_alu.py` |
-| `regfile.sv` | 32x32, 2 read / 1 write, x0 = 0 | `test_regfile.py` |
-| `mul_shiftadd.sv` | Sequential shift-add multiplier, signed/unsigned, 32x32 -> 64 | `test_mul.py` |
-| `mul_booth.sv` | Sequential radix-4 Booth multiplier, same ports | `test_mul.py` |
-| `fifo.sv` | Parameterized sync FIFO, first-word-fall-through | `test_fifo.py` (depth 2 and 8) |
-| `seq_detect_moore.sv` / `_mealy.sv` | "1011" detector in both FSM styles | `test_fsm.py` |
-| `wake_debounce.sv` | Wake-output FSM: N hits in a row, then hold-off | `test_fsm.py` |
-
-Every test is randomized against a Python golden model and must reach **100%
-functional coverage** (cocotb-coverage). Verilator code coverage (line, branch and
-toggle) is at **100%** of reachable code. Unreachable `default:` arms are
-excluded with `coverage_off`.
-
-### Results
-
-Cycles per multiply (measured in simulation):
-
-![multiplier cycles](docs/img/stage1_mul_cycles.png)
-
-Logic size per block (**Yosys tool estimate**, generic gates, not a real cell
-library; FIFO shown at 8 x 8 bits):
-
-![area](docs/img/stage1_area_cells.png)
-
-Booth does a multiply in about half the cycles at almost the same gate count.
+[What we borrow from PicoRV32, 一生一芯 (ysyx), Gemmini and the TPU paper](docs/references.md)
 
 ## Quick start (macOS, Apple Silicon)
 
 ```bash
-brew install verilator yosys          # needs Verilator >= 5.036 for cocotb 2
+brew install verilator yosys riscv64-elf-gcc   # Verilator >= 5.036 for cocotb 2
+git submodule update --init                    # riscv-tests
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-make lint            # verilator --lint-only -Wall
-make test            # all cocotb tests, in parallel
-make cov             # + code coverage; annotated sources in build/cov_annot
-make area charts     # Yosys size estimate + charts in docs/img
-WAVES=1 pytest tests/test_stage1.py -k fifo_d8   # FST waveform -> open in GTKWave
+make lint                         # verilator --lint-only -Wall
+make test                         # Stage 1 cocotb tests with functional coverage
+make test2 CROSS=riscv64-elf-     # riscv-tests, C programs, random differential tests
+make test3                        # NPU vs NumPy
+make test4 CROSS=riscv64-elf-     # wake-word inference on the SoC, CPU and NPU
+make cycles2 cycles4              # cycle tables and charts
+WAVES=1 pytest tests/test_stage1.py -k fifo_d8   # FST waveform for GTKWave
 ```
 
-Long or reproducible runs: `N_RANDOM=50000 RANDOM_SEED=1234 make test`.
-GTKWave on Apple Silicon: `brew install --cask gtkwave`. If that doesn't work,
-[Surfer](https://surfer-project.org) opens the same `.fst` files.
+On Linux the cross compiler is apt's `gcc-riscv64-unknown-elf`, the default
+`CROSS`. Programs use `-nostdlib` and link only `libgcc`, so the compiler
+needs rv32 (ilp32) multilib. If `riscv64-elf-gcc` reports a missing rv32
+libgcc, use the multilib toolchain from the `riscv-software-src/riscv`
+Homebrew tap instead (not tested in CI).
+
+**Stage 5 (place and route)** needs Docker and the sky130 PDK:
+
+```bash
+pip install volare -r requirements-asic.txt
+volare enable --pdk sky130 cd1748bb197f9b7af62a54507de6624e30363943   # into ~/pdk
+make asic      # OpenLane: baseline core, fixed core and NPU array (1-2 h)
+make stage5    # metrics, docs/stage5-results.md, charts, layout screenshot
+```
+
+The OpenLane image `efabless/openlane:2024.04.22` is amd64. On Apple Silicon it
+runs under Docker's emulation and is slower.
 
 ## Repo layout
 
 ```
-rtl/common/        SystemVerilog blocks;  rtl/files.f lists them in order
-tests/stage1/      cocotb testbenches;     tests/test_stage1.py is the pytest runner
-tests/common/      shared clock/reset, corner values, coverage helpers
-scripts/           Yosys area script, chart script
-docs/              concept notes per stage, references, what I learned
+rtl/common/   Stage 1 blocks            rtl/core/  RV32 cores, decoder, mul/div
+rtl/npu/      systolic array, NPU        rtl/soc/   SoC top, wake unit, sim RAM
+sim/          Verilator SoC testbench    sw/        bare-metal runtime, programs, KWS C code
+tests/        cocotb + pytest runners    model/     features, training, int8 export
+asic/         OpenLane configs           scripts/   build, area, cycles, ASIC metrics, charts
+docs/         concepts, results and "what I learned" per stage
 ```
-
-## Docs
-
-- [Stage 1 concepts](docs/stage1-concepts.md): two's complement, carry-lookahead, Booth, FIFOs, FSMs, coverage
-- [What we borrow from PicoRV32, ysyx, Gemmini and the TPU paper](docs/references.md)
-- [Stage 1: what I learned](docs/stage1-learned.md)
 
 ## Conventions
 
-- Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(alu): ...`, `test(fifo): ...`, `ci: ...`).
-- CI runs on every push: `verilator --lint-only`, all cocotb tests with coverage. riscv-tests are added in Stage 2.
-- Every power/area number in this repo is a **tool estimate**.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(core): ...`, `test(npu): ...`, `ci: ...`).
+- CI runs on every push: `verilator --lint-only`, riscv-tests, and the cocotb tests for every stage.
+- Every power, area and timing number in this repo is a **tool estimate**.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The stand-in model's training data is Speech Commands (CC BY 4.0), see [model/README.md](model/README.md).
