@@ -72,4 +72,27 @@ jobs:
             build/cov_annot
             build/coverage.info
 
-  # riscv-tests job is added in Stage 2, when there is a CPU to run them on.
+  riscv-tests:
+    needs: verilator
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true   # third_party/riscv-tests
+      - uses: actions/cache/restore@v4
+        with:
+          path: /opt/verilator
+          key: verilator-${{ env.VERILATOR_VERSION }}-ubuntu-24.04
+          fail-on-cache-miss: true
+      - run: echo "/opt/verilator/bin" >> "$GITHUB_PATH"
+      - name: Install RISC-V GCC and ccache
+        run: sudo apt-get update && sudo apt-get install -y gcc-riscv64-unknown-elf ccache
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: riscv-tests, C programs, random differential programs
+        run: make test2
+      - name: Cycle-count table
+        run: make cycles2 && cat docs/stage2-cycles.md >> "$GITHUB_STEP_SUMMARY"

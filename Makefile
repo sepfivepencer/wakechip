@@ -2,7 +2,7 @@
 TOPS := alu regfile mul_shiftadd mul_booth fifo seq_detect_moore seq_detect_mealy wake_debounce
 JOBS ?= auto
 
-.PHONY: help lint test cov area charts clean
+.PHONY: help lint test cov area charts clean sw sims test2 cycles2
 
 help:
 	@echo "make lint    - verilator --lint-only -Wall on every block"
@@ -10,10 +10,31 @@ help:
 	@echo "make cov     - tests + Verilator line/toggle/branch coverage report"
 	@echo "make area    - Yosys generic-gate size estimate per block"
 	@echo "make charts  - redraw docs/img charts from build/results"
-	@echo "Options: N_RANDOM=20000 RANDOM_SEED=1 WAVES=1"
+	@echo "make sw      - cross-compile riscv-tests + C programs (build/sw)"
+	@echo "make sims    - build Verilator SoC sims: single, pipe, pipe-booth"
+	@echo "make test2   - riscv-tests, C programs, random differential tests"
+	@echo "make cycles2 - Stage 2 cycle-count table + chart"
+	@echo "Options: N_RANDOM=20000 RANDOM_SEED=1 WAVES=1 RAND_N=200"
+
+CORE_TOPS := core_single core_pipe
 
 lint:
 	@for t in $(TOPS); do echo "lint $$t"; verilator --lint-only -Wall --top-module $$t -f rtl/files.f || exit 1; done
+	@for t in $(CORE_TOPS); do echo "lint $$t"; verilator --lint-only -Wall --top-module $$t -f rtl/files.f -f rtl/core.f || exit 1; done
+
+sw:
+	$(MAKE) -C sw -j4
+
+sims:
+	scripts/build_sim.sh single
+	scripts/build_sim.sh pipe
+	scripts/build_sim.sh pipe-booth
+
+test2: sw sims
+	pytest -n $(JOBS) tests/test_stage2.py
+
+cycles2: sw sims
+	python3 scripts/stage2_cycles.py
 
 test:
 	pytest -n $(JOBS) tests/test_stage1.py
