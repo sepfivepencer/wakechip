@@ -39,7 +39,7 @@ Layout screenshot: *added in Stage 5 (OpenLane + sky130 place and route).*
 |---|---|---|
 | 1 | Basic blocks: ALU, register file, multipliers, FIFO, FSMs | ✅ done |
 | 2 | RV32IM core: single-cycle, then 5-stage pipeline; riscv-tests; C programs | ✅ done ([concepts](docs/stage2-concepts.md), [cycles](docs/stage2-cycles.md), [learned](docs/stage2-learned.md)) |
-| 3 | Accelerator: 8x8 int8 systolic array, MMIO, DMA; bit-exact vs NumPy | ⏳ |
+| 3 | Accelerator: 8x8 int8 systolic array, MMIO, DMA; bit-exact vs NumPy | ✅ done ([concepts](docs/stage3-concepts.md), [learned](docs/stage3-learned.md)) |
 | 4 | Full model in bare-metal C, CPU-only vs accelerator cycle table | ⏳ |
 | 5 | Yosys + OpenLane/sky130: frequency, area, power (tool estimates) | ⏳ |
 
