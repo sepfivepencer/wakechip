@@ -1,0 +1,5 @@
+cocotb==2.1.0
+cocotb-coverage==2.0
+pytest>=8
+pytest-xdist>=3
+matplotlib>=3.8
