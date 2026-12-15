@@ -2,7 +2,7 @@
 TOPS := alu regfile mul_shiftadd mul_booth fifo seq_detect_moore seq_detect_mealy wake_debounce
 JOBS ?= auto
 
-.PHONY: help lint test cov area charts clean sw sims test2 cycles2 test3 test4 cycles4
+.PHONY: help lint test cov area charts clean sw sims test2 cycles2 test3 test4 cycles4 asic stage5
 
 help:
 	@echo "make lint    - verilator --lint-only -Wall on every block"
@@ -17,6 +17,8 @@ help:
 	@echo "make test3   - NPU bit-exact test vs NumPy"
 	@echo "make test4   - wake-word inference on the SoC (CPU and NPU)"
 	@echo "make cycles4 - Stage 4 CPU vs NPU cycle table + chart"
+	@echo "make asic    - OpenLane + sky130 PnR of core_pipe_base, core_pipe, npu_array (Docker, ~1-2 h)"
+	@echo "make stage5  - Stage 5 metrics, results page and charts from the PnR runs"
 	@echo "Options: N_RANDOM=20000 RANDOM_SEED=1 WAVES=1 RAND_N=200"
 
 CORE_TOPS := core_single core_pipe
@@ -68,3 +70,16 @@ charts:
 
 clean:
 	rm -rf build
+
+asic:
+	scripts/openlane.sh core_pipe_base base
+	scripts/openlane.sh core_pipe opt
+	scripts/openlane.sh npu_array run
+
+stage5: sims
+	scripts/build_sim.sh pipe-mul1
+	scripts/build_sim.sh soc-mul1
+	python3 scripts/yosys_area.py --big
+	python3 scripts/asic_metrics.py asic/core_pipe_base/runs/base asic/core_pipe/runs/opt asic/npu_array/runs/run
+	python3 scripts/stage5_report.py
+	python3 asic/scripts/render_gds.py asic/core_pipe/runs/opt/results/final/gds/core_pipe.gds docs/img/layout_core_pipe.png 1200
